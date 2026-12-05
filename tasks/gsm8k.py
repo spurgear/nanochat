@@ -14,6 +14,7 @@ Working 50 minutes, she earned 0.2 x 50 = $<<0.2*50=10>>10.
 Notice that GSM8K uses tool calls inside << >> tags.
 """
 
+import math
 import re
 from datasets import load_dataset
 from tasks.common import Task
@@ -32,6 +33,23 @@ def extract_answer(completion):
         match_str = match_str.replace(",", "")
         return match_str
     return None
+
+
+def answers_match(pred, ref):
+    """
+    Compare two extracted answers numerically, so that e.g. "24.0" == "24".
+    The calculator tool returns Python floats (48/2 -> 24.0) and the model copies
+    tool output verbatim, so an exact string match marks correct answers wrong.
+    Falls back to exact string match if either side doesn't parse as a number.
+    """
+    if pred is None or ref is None:
+        return False
+    if pred == ref:
+        return True
+    try:
+        return math.isclose(float(pred), float(ref), rel_tol=1e-9, abs_tol=1e-9)
+    except ValueError:
+        return False
 
 
 class GSM8K(Task):
@@ -104,7 +122,7 @@ class GSM8K(Task):
         ref_num = extract_answer(last_text_part)
         pred_num = extract_answer(assistant_response)
         # Compare and return the success as int
-        is_correct = int(pred_num == ref_num)
+        is_correct = int(answers_match(pred_num, ref_num))
         return is_correct
 
     def reward(self, conversation, assistant_response):
