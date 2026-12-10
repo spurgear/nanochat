@@ -55,7 +55,12 @@ def use_calculator(expr):
     if all([x in "0123456789*+-/.() " for x in expr]):
         if "**" in expr:  # disallow power operator
             return None
-        return eval_with_timeout(expr)
+        result = eval_with_timeout(expr)
+        # Show integer-valued floats as ints (48/2 -> 24, not 24.0), matching the
+        # GSM8K training data, where tool outputs are always written without ".0".
+        if isinstance(result, float) and result.is_integer():
+            result = int(result)
+        return result
 
     # Check if it's a string operation we support
     # Allow: strings (single/double quotes), .count(), letters, numbers, spaces, parens
